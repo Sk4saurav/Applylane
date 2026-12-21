@@ -1,0 +1,33 @@
+
+<!doctype html><html><head><base target="_top"><style>
+body{margin:20px;font:14px/1.55 system-ui;color:#143d32}button,a{display:block;padding:10px 14px;border-radius:7px;border:0;background:#134e3b;color:white;margin-top:12px;cursor:pointer}input{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}button:disabled{opacity:.5}[hidden]{display:none}
+</style></head><body>
+<h3 id="heading"></h3><p id="hint"></p>
+<input type="file" accept=".json" id="upload" hidden><pre id="preview"></pre>
+<button id="run" disabled>Confirm</button><p id="result"></p><a id="download" hidden download="Applylane_replies.json">Save reply suggestions</a>
+<script>
+const $=id=>document.getElementById(id);
+let data,mode;
+function fail(e){$('result').textContent=e.message||String(e);$('run').disabled=false}
+google.script.run.withFailureHandler(fail).withSuccessHandler(o=>{
+ mode=o.mode;$('heading').textContent=o.mode;$('hint').textContent=o.hint;$('run').textContent=o.label;
+ if(mode==='Inbox')$('run').disabled=false;else $('upload').hidden=false;
+}).describe();
+$('upload').onchange=async()=>{
+ try{
+  $('run').disabled=true;$('preview').textContent='';
+  const file=$('upload').files[0];if(!file||file.size>18000000)throw Error('Choose a smaller JSON file.');
+  const content=JSON.parse(await file.text()),rows=mode==='Calendar'?content.events:content.messages;
+  if(!rows?.length||rows.length>50)throw Error('Choose an export containing 1 to 50 entries.');
+  $('preview').textContent=rows.map(a=>mode==='Calendar'?a.title+'\n'+new Date(a.start).toLocaleString()+' · '+a.minutes+' min':a.to+' · '+a.filename+'\n'+a.subject+'\n'+a.body).join('\n\n');
+  data=content;$('run').disabled=false
+ }catch(e){$('result').textContent=e.message}
+};
+$('run').onclick=()=>{
+ $('run').disabled=true;$('result').textContent='Working…';$('download').hidden=true;
+ google.script.run.withFailureHandler(fail).withSuccessHandler(x=>{
+  $('result').textContent=x.status;
+  if(x.messages){const a=$('download');a.href=URL.createObjectURL(new Blob([JSON.stringify({messages:x.messages})],{type:'application/json'}));a.hidden=false}
+ }).processSelection(data||{});
+};
+</script></body></html>

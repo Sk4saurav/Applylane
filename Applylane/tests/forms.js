@@ -1,0 +1,70 @@
+import {handleForm} from '../portal.js';
+import {makePDF,layout,pdfText} from '../pdf.js';
+import {sampleProfile,sampleJob,tailor} from '../core.js';
+import {taskFor,base64} from '../runner.js';
+const frame=document.querySelector('iframe'),out=document.querySelector('#report');
+function assert(condition,desc){if(!condition)throw Error(desc);out.textContent+='PASS  '+desc+'\n'}
+try{
+  const bytes=await makePDF(layout(tailor(sampleProfile,sampleJob)));
+  const extracted=await pdfText(new File([bytes],'sample.pdf',{type:'application/pdf'}));
+  assert(extracted.includes('Alex Rao')&&extracted.includes('Python'),'PDF round trip with selectable text');
+  const task={...taskFor(sampleProfile,sampleJob,bytes),demo:true,pdf:base64(bytes),phase:'fill'};
+  const split='<label>First Name*<input required></label><label>Last Name*<input required></label>';
+  const full='<label>Full name *<input required></label>';
+  async function fixture(extra='',names=split,button='Submit application'){
+    const load=new Promise(r=>frame.onload=r);
+    frame.srcdoc=`<!doctype html><form>${names}<label>Email*<input type="email" required></label><label>Resume/CV*<input type="file" name="resume" required hidden></label>${extra}<button type="button">${button}</button></form>`;
+    await load;
+    const doc=frame.contentDocument;doc.querySelector('button').addEventListener('click',()=>{doc.title='submitted'});
+    return doc;
+  }
+  let doc=await fixture('<label>Notice period *<input required></label>');
+  const inspected=await handleForm({...task,phase:'inspect'},doc);
+  assert(inspected.preview.length===5 && inspected.questions.length===1&&!doc.querySelector('input').value&&!doc.querySelector('[type=file]').files.length,'Inspection leaves all controls and files untouched');
+  doc=await fixture();
+  let result=await handleForm(task,doc);
+  assert(result.ready&&result.attached&&result.filled===3,'Split names and hidden résumé input');
+  await handleForm({...task,phase:'submit'},doc);
+  assert(doc.title!=='submitted','No submission without selected-run authorization');
+  result=await handleForm({...task,phase:'submit',authorized:true},doc);
+  assert(result.clicked&&doc.title==='submitted','Single valid form submission');
+  doc=await fixture('<label>Preferred shift*<select required><option value="">Choose</option><option>Day</option></select></label>',full);
+  result=await handleForm(task,doc);
+  assert(!result.ready&&result.questions[0]?.label==='Preferred shift','Missing answer pauses and identifies the question');
+  result=await handleForm({...task,answers:[{label:'Preferred shift',answer:'Day'}]},doc);
+  assert(result.ready,'Explicit answer resumes the form');
+  const forged=atob(task.pdf);result=await handleForm({...task,pdf:btoa('x'+forged.slice(1)),phase:'submit',authorized:true},doc);
+  assert(!result.ready&&!result.clicked,'Changed PDF bytes with identical name and length stop submission');
+  doc=await fixture('<label>Consent to terms<input type="checkbox" required></label>');
+  result=await handleForm(task,doc);
+  assert(!result.ready&&!result.questions.length&&!doc.querySelector('[type=checkbox]').checked,'Consent remains a manual action');
+  doc=await fixture('<div class="g-recaptcha">Verify you are human</div>');
+  assert(!(await handleForm(task,doc)).ready,'Verification blocks submission');
+  doc=await fixture('<label>Access code<input type="password"></label>');
+  assert(!(await handleForm(task,doc)).ready&&!doc.querySelector('[type=email]').value,'Login fields stop the run before filling');
+  doc=await fixture('',split,'Continue');
+  assert(!(await handleForm(task,doc)).ready,'No click on intermediate navigation');
+  doc=await fixture();doc.querySelector('[type=email]').value='unrelated@example.org';
+  assert(!(await handleForm(task,doc)).ready&&!doc.querySelector('[type=file]').files.length,'Mismatched email prevents upload');
+  doc=await fixture('<p>By submitting you agree to the terms.</p>');
+  assert(!(await handleForm(task,doc)).ready,'Implicit terms require manual review');
+  doc=await fixture();
+  assert(!(await handleForm({...task,workday:true},doc)).ready,'Workday stays in assisted mode');
+  doc=await fixture('<label>Degree<input></label><label>University<input></label><label>Graduation year<input type="number"></label><label>Available start date *<input type="date" required></label>');
+  const edu=await handleForm({...task,profile:{...task.profile,school:'Example',degree:'B.Tech',year:'2027'}},doc);
+  assert(!edu.ready&&doc.querySelector('input[type=number]').value==='2027'&&edu.questions.some(x=>x.label.includes('Available')),'Education fields and missing date are detected');
+  doc=await fixture('<label>School<input required></label><label>School<input required></label><label>Previous employer<input required></label>');
+  const repeat=await handleForm({...task,profile:{...task.profile,school:'Example'}},doc);
+  assert(!repeat.ready&&!doc.querySelectorAll('input')[4].value,'Ambiguous education and work history stay manual');
+  const {readDocument,docx,resumeFor,auditPdf}=await import('../documents.js');
+  const word=new File([docx(resumeFor(sampleProfile,sampleJob))],'profile.docx');
+  assert((await readDocument(word)).includes('Alex Rao'),'DOCX round trip');
+  const audit=await auditPdf(sampleProfile,sampleJob);
+  assert(audit.pages>0&&audit.txt.includes('Alex Rao'),'PDF readability review');
+  const c=document.createElement('canvas');c.width=1150;c.height=200;
+  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black';ctx.font='48px Arial';ctx.fillText('Alex Rao Network Engineer',50,115);
+  const file=new File([await new Promise(ok=>c.toBlob(ok))],'resume.png',{type:'image/png'});
+  assert((await readDocument(file)).toLowerCase().includes('network'),'Offline English image recognition');
+  frame.remove();out.textContent+='ALL CHECKS PASSED';
+}catch(e){out.textContent+='FAILED  '+e.message}
+

@@ -1,0 +1,24 @@
+{
+  "timeZone": "Asia/Kolkata",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "NONE",
+  "dependencies": {},
+  "addOns": {
+    "common": {
+      "name": "Applylane single message",
+      "logoUrl": "https://www.gstatic.com/images/icons/material/system/2x/work_black_48dp.png"
+    },
+    "gmail": {
+      "contextualTriggers": [
+        {
+          "unconditional": {},
+          "onTriggerFunction": "showMessage"
+        }
+      ]
+    }
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly"
+  ]
+}

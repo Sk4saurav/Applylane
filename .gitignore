@@ -1,0 +1,30 @@
+# Private exports and personal documents
+*.pdf
+*.docx
+*.doc
+*.xlsx
+*.csv
+!Applylane_Job_Domains.csv
+*.ics
+*.zip
+*.json
+!Applylane/manifest.json
+!Google/*/appsscript.json
+*.pem
+*.key
+.env
+.env.*
+private/
+profiles/
+backups/
+exports/
+receipts/
+screenshots/
+# Local tooling and editor state
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+

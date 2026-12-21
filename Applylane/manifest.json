@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Applylane \u2022 Job applications",
+  "version": "2.0.0",
+  "minimum_chrome_version": "125",
+  "description": "Match jobs, follow external listings, fill employer forms, tailor PDFs, plan follow-ups and practise for interviews.",
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab",
+    "sidePanel",
+    "alarms",
+    "notifications",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://boards-api.greenhouse.io/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://api.lever.co/*",
+    "https://api.eu.lever.co/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.eu.lever.co/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://api.smartrecruiters.com/*",
+    "https://api.ashbyhq.com/*",
+    "https://himalayas.app/*",
+    "https://weworkremotely.com/*",
+    "https://remoteok.com/*",
+    "https://remotive.com/*",
+    "https://www.arbeitnow.com/*",
+    "https://*.recruitee.com/*"
+  ],
+  "action": {
+    "default_title": "Open Applylane \u2022 Use this job page"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "options_page": "index.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://boards-api.greenhouse.io https://api.lever.co https://api.eu.lever.co https://api.github.com https://raw.githubusercontent.com https://api.ashbyhq.com https://api.smartrecruiters.com https://himalayas.app https://weworkremotely.com https://remoteok.com https://remotive.com https://www.arbeitnow.com https://*.recruitee.com; frame-src 'self'; form-action 'none'"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  }
+}

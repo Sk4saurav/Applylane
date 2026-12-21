@@ -1,0 +1,75 @@
+OPTIONAL GOOGLE TOOLS  |  APPLYLANE 2.0
+
+All of Applylane's core tools run without Google account access. The helpers
+below require your own account, an internet connection and initial setup.
+Apps Script quotas and organisation restrictions may apply. No paid API key,
+external server or public deployment is needed. For a simpler workflow, paste
+employer replies, copy drafted text and use Download calendar in Dates & drives.
+
+PRIVATE INSTALLATION FOR DRAFTS, INBOX OR CALENDAR
+
+1. Use a different private, blank Google Sheet for each helper you want.
+   Do not share the Sheet or its project with others.
+2. In the Sheet open Extensions → Apps Script. Paste the Code.gs from one
+   folder into the editor. Add an HTML file named Panel and paste Panel.html
+   from the parent Google folder into it. Keep the capital P.
+3. In Project Settings turn on showing the appsscript.json manifest. Return
+   to the editor and replace that file with the matching appsscript.json.
+   For Inbox, verify Gmail API v1 appears under Services. Use the default
+   Apps Script cloud project. A custom project may require API enablement.
+4. Save. Reload the Sheet and open Applylane in the menu. Open the sidebar.
+   Review the requested permissions before proceeding. If access is blocked,
+   use the manual alternatives above. Do not bypass organisation controls.
+5. Only choose an export you created. Verify all entries before confirming.
+   Nothing is scheduled. Run each transfer yourself when needed.
+
+DRAFTS
+In Career tools → Outreach, select a job, add a contact, prepare a message
+and review the queue. Check the exact PDF on the application page. Select
+the drafts you want and export the JSON file. Load the file into the Drafts
+sidebar and check the displayed recipients and messages before confirming.
+This helper uses GmailApp, which requests broad Gmail access. Its code only
+creates drafts with attached PDFs. It contains no message-sending operation.
+Open Gmail to inspect each draft. A previous ID is skipped, including a pending
+entry after an interrupted run. Check Gmail before creating another entry.
+The file contains unencrypted messages and PDF attachments. Keep it private.
+
+INBOX
+This helper requests read-only Gmail access. Click Find recent messages to
+check a limited set of recruitment-related subject words from the last 30 days.
+Download up to 30 subject lines, dates and snippets. Import the file through
+Career tools → Employer replies. Confirm each proposed match and status.
+Keep the file private. No messages are archived, labelled, deleted or sent.
+
+CALENDAR
+Use Career tools → Dates & drives → Export Google updates. Each file includes
+event IDs, titles, times and durations but excludes the private notes field.
+The Calendar sidebar shows all exported events before confirmation. It creates
+entries on your default calendar or updates a previously linked event by ID.
+Use one helper installation per applicant. Only reimport to the same project
+if you want to preserve the link. Never add guests to these linked entries.
+The helper skips previously linked entries it cannot locate or safely update.
+Deleting the local entry does not delete the Google event. Avoid importing the
+same entries through both ICS and the helper. Check calendar visibility and
+the device time zone before use.
+
+ONE MESSAGE FROM GMAIL
+This is a separate Google Workspace add-on. It does not use a Sheet or Panel.
+At https://script.google.com create a private standalone project. Replace Code.gs
+and appsscript.json with the two files from One_message, then save. Open Deploy
+→ Test deployments, choose the Workspace add-on option and install for yourself.
+Open Gmail, refresh, open a message, and select Applylane in the side panel.
+Review permissions. Copy only the text you want into Employer replies and review
+the next action. This option uses contextual access to the selected message.
+If add-ons are unavailable, paste a reply directly.
+
+Use the account permissions page to revoke access when finished. Removing
+a script leaves previously created drafts and calendar entries in your account.
+
+Reference documentation
+https://developers.google.com/apps-script/reference/gmail/gmail-app
+https://developers.google.com/apps-script/advanced/gmail
+https://developers.google.com/apps-script/reference/calendar/calendar-event
+https://developers.google.com/workspace/add-ons/gmail/extending-message-ui
+https://developers.google.com/apps-script/guides/services/quotas
+
