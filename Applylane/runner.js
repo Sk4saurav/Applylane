@@ -54,7 +54,7 @@ export async function runOne({job:j,profile,auto,update,stopped,progress,onPrepa
     if(!secureURL(url))return pause('Add an HTTPS application link.');
     let tab=await bound(j);
     if(!tab){
-      if(!hosted)return pause('Open the application form and click the extension icon there. Link that tab to this job.');
+      if(!hosted)return pause('No connected form. Open the employer tab, follow Apply or “I’m interested” until the fields appear, then click the Applylane toolbar icon. Choose Connect employer form and select this job.');
       tab=await chrome.tabs.create({url,active:false});await bindTab(j,tab.id);
     }
     progress('Preparing PDF');const bytes=await makePDF(layout(resumeFor(profile,j)));
@@ -64,8 +64,9 @@ export async function runOne({job:j,profile,auto,update,stopped,progress,onPrepa
     if(stopped())return pause('Stopped before filling.');
     progress('Filling application');
     const state=await inject(tab.id,handleForm,[{...task,phase:'fill'}]);
-    const note=state.filled+' fields filled. '+(state.attached?'PDF attached. ':'')+state.issues.join(' · ');
-    if(!state.ready)return pause(note,state.questions);
+    const count=state.filled||0;
+    const note=count+(count===1?' field filled. ':' fields filled. ')+(state.attached?'PDF attached. ':'')+state.issues.join(' · ');
+    if(!state.ready||portal(url)==='SmartRecruiters')return pause(note,state.questions);
     if(!auto||stopped())return update(j,{status:'Ready',note:note+'Review and submit in the portal, or run Auto-apply.',questions:[]});
     // Commit a durable guard BEFORE the only irreversible action, including if the page navigates mid-click.
     if(!await bound(j))return pause('Page changed. Review the employer before proceeding.');
@@ -88,6 +89,7 @@ export async function runOne({job:j,profile,auto,update,stopped,progress,onPrepa
     return update(j,{status:'Check receipt',note:'Submit was clicked. Check the confirmation page or email before taking any further action.'});
   }catch(e){
     if(attempted)return update(j,{status:'Check receipt',note:'The page changed during submission. Check for a confirmation. No automatic retry.'});
+    if(/cannot access|host permission|no tab with id|unable to access|cannot find tab/i.test(e.message))return pause('Chrome lost access to this tab. Click the Applylane toolbar icon on the application page again and choose Connect employer form.');
     return pause(e.message||'Check the application tab.');
   }
 }

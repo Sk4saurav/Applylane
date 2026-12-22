@@ -375,10 +375,10 @@ function detail(j){
   ${j.note?notice(E(j.note),['Check receipt','Needs input'].includes(j.status)?'warn':''):''}
   ${j.questions?.length&&!locked(j)?button('answer','Answer questions ('+j.questions.length+')','MessageCircleQuestion','primary block'):''}
   ${pastJob(j)?notice('Earlier record found for this role ('+E(pastJob(j).status)+'). Check your email or application history. Auto-apply is blocked to avoid a duplicate.','warn','ShieldCheck'):''}
-  ${canRun(j)&&has?(!installed?button('transfer','Auto-apply in Chrome','Monitor','primary block'):(mode==='Workday'?'':button('run','Auto-apply','Zap','primary block'))+button('fill','Fill only','Pencil','block')):''}
+  ${canRun(j)&&has?(!installed?button('transfer','Auto-apply in Chrome','Monitor','primary block'):(['Workday','SmartRecruiters'].includes(mode)?'':button('run','Auto-apply','Zap','primary block'))+button('fill','Fill only','Pencil','block')):''}
   ${j.url&&(!unopened(j)||locked(j))?button('portal','Open portal','ExternalLink','block'):''}
   ${installed&&!locked(j)&&!m&&!direct(j.url)&&!unopened(j)?button('linkform','Connect a form tab','Link','block'):''}
-  ${unopened(j)?'':m?notice(j.url?'Download the PDF and submit on '+E(mode)+'. Update your status below.':'Add an application URL to connect a portal.'):mode==='Workday'?notice('Open each step and connect its tab. Fill supported fields, then review and continue in Workday.'):!direct(j.url)?notice('Use the toolbar on the actual form to grant temporary access. A compatible one-page form can submit automatically.'):''}
+  ${unopened(j)?'':m?notice(j.url?'Download the PDF and submit on '+E(mode)+'. Update your status below.':'Add an application URL to connect a portal.'):mode==='SmartRecruiters'?notice('Click the Applylane icon on the Easy Apply page, connect this job and fill the form. Review your city, phone, experience, education and résumé. Continue with Next and submit on the portal.'):mode==='Workday'?notice('Open each step and connect its tab. Fill supported fields, then review and continue in Workday.'):!direct(j.url)?notice('Use the toolbar on the actual form to grant temporary access. A compatible one-page form can submit automatically.'):''}
   ${locked(j)?notice('Automatic submission locked. Check the employer’s response before updating the status.','','LockKeyhole'):''}
   <hr><label>Update status<select id="manualstatus">${stages.map(s=>`<option ${s===j.status?'selected':''}>${s}</option>`).join('')}</select></label></div>`}
   ${kit(j)}
@@ -516,6 +516,7 @@ function help(){
   <div class="card padded stack"><h2>Portal support</h2><p><b>Greenhouse and Lever.</b> Search a company’s public board by adding its full board URL. Direct hosted forms can open automatically. Employer-branded links may need a tab connection.</p>
   <p><b>Ashby.</b> Find jobs searches selected Ashby boards. Add another Ashby board or use the toolbar to capture a posting. Compatible application forms open directly.</p>
   <p><b>SmartRecruiters.</b> The industry boards return up to 100 India listings per page. Set a limit of one to ten pages per employer in Extra feeds & data use. Choose Load description for a fuller comparison. Follow the posting to the employer form and connect it in Chrome.</p>
+  <p><b>SmartRecruiters Easy Apply.</b> Choose I’m interested on the posting. Click Applylane on the page showing Personal information. Select Connect employer form, check the saved job and choose Connect &amp; fill, then Fill form. The extension fills supported contact fields and can select a PDF in Resume. Check the upload, select a city and review your history. Click Next yourself and complete the remaining steps in the portal.</p>
   <p><b>Workday.</b> Sign in yourself, open the application step and click the toolbar icon. Link the tab to your saved job. Use Fill only on each step. Review dropdowns, uploads, prior employment, disclosures and submission yourself.</p>
   <p><b>Other career sites.</b> Open the actual application form in a top-level HTTPS tab. Click the extension, choose Use this tab and link the current form. Auto-submit needs a compatible single-page form with a verifiable PDF, name, email and a single submit action. Custom controls, embedded forms, sign-in or challenges can require manual completion.</p>
   <p><b>LinkedIn, Indeed and Naukri.</b> Open the search links, paste descriptions and generate PDFs. Apply there manually or follow an external employer link. The extension does not read or automate their forms.</p>
@@ -565,6 +566,14 @@ async function chooseForm(){
   if(!source)throw Error('Use the extension icon on the final application form.');
   const tab=await chrome.tabs.get(source);
   if(!secureURL(tab.url)||manual(tab.url))throw Error('Follow Apply to the employer’s form first. Use the extension icon on that page.');
+  if(portal(tab.url)==='SmartRecruiters'&&!new URL(tab.url).pathname.startsWith('/oneclick-ui/')){
+    const [out]=await chrome.scripting.executeScript({target:{tabId:source},func:()=>document.querySelector('a#st-apply')?.href||''});
+    const next=secureURL(out?.result), listing=new URL(tab.url), employer=listing.pathname.split('/')[1];
+    const verified=next&&new URL(next).origin===listing.origin&&/^[\w-]+$/.test(employer)&&new URL(next).pathname.startsWith('/oneclick-ui/company/'+employer+'/publication/');
+    dialog('Open the application form',`<p>This is the job listing. Choose <b>I’m interested</b> to open Easy Apply. Wait until you see First name and Email, then click Applylane on that tab and choose <b>Connect employer form</b>.</p><div class="actions">${button('close','Done','','quiet')}${verified?link(next,'Open Easy Apply','ExternalLink','btn primary'):''}</div>`);
+    modal.querySelector('a')?.addEventListener('click',()=>modal.close(),{once:true});
+    return;
+  }
   const available=jobs.filter(j=>!locked(j)&&!pastJob(j));
   if(!available.length)return jobDialog(await capture(source),source);
   const id=available.find(j=>sameJob(j,{url:tab.url}))?.id||(await linkedRole(source))||linkJob;
@@ -608,7 +617,7 @@ function flowBanner(j){
   if(locked(j)||!secureURL(j.url))return '';
   return `<div class="card padded stack route-panel"><h2 class="inline">${I('ArrowUpRight')} Employer application</h2>
    <p class="sub">${E(labels(j))}</p>
-   ${j.linked?'':`<p>Open the listing and follow <b>Apply</b> until you reach the employer’s form. On that tab, click the Applylane icon, choose <b>Connect employer form</b>, check the details and select <b>Connect & fill</b>.</p>`}
+   ${j.linked?'':`<p>Open the listing and follow <b>${portal(j.url)==='SmartRecruiters'?'I’m interested':'Apply'}</b> until you reach the employer’s form. On that tab, click the Applylane icon, choose <b>Connect employer form</b>, check the details and select <b>Connect & fill</b>.</p>`}
    ${j.original&&j.linked?link(j.original,'Original posting'):button('openlisting',installed?'Open listing to fill':'Open listing','ArrowUpRight','block primary',j.id)}
    ${!installed?button('transfer','Get the Chrome extension','Monitor','block'):''}
    ${installed&&source?button('route','Connect employer form','Link','primary block'):''}
@@ -627,14 +636,26 @@ let batch=[],auto=true,incomingPack=null;
 function askRun(list,submit){
   if(!installed)return transfer();
   if(!user.email){go('profile');return toast('Save your profile first.')}
-  batch=list.filter(j=>j&&canRun(j));auto=submit;if(!batch.length)return toast('Select a supported job first.');
-  dialog(submit?'Auto-apply to selected jobs':'Fill application form',`<div class="scroll stack">${batch.map(j=>`<div><h3>${E(j.title)}</h3><p class="sub">${E(j.company)} · ${E(new URL(j.url).hostname)}</p>${desk.previewRun(j)}${link(destination(j.url),'Check destination','ExternalLink','link btn')}</div>`).join('')}</div>
-  ${notice(submit?'Complete supported forms will be submitted immediately using your saved profile and a tailored PDF. Incomplete jobs will pause. Other selected jobs will continue.':'This shares your information and uploads the résumé to the selected portal. You will click Submit yourself.','warn')}
+  batch=list.filter(j=>j&&canRun(j));if(batch.length&&batch.every(j=>['Workday','SmartRecruiters'].includes(portal(j.url))))submit=false;auto=submit;if(!batch.length)return toast('Select a supported job first.');
+  dialog(submit?'Auto-apply to selected jobs':'Fill application form',`<div class="scroll stack">${batch.map(j=>`<div><h3>${E(j.title)}</h3><p class="sub">${E(j.company)} · ${E(new URL(j.url).hostname)}</p>${portal(j.url)==='SmartRecruiters'?notice('Easy Apply fills supported personal details. Choose your city, check your résumé and continue with Next on the portal. Applylane will not submit this form.'):''}${desk.previewRun(j)}${link(destination(j.url),'Check destination','ExternalLink','link btn')}</div>`).join('')}</div>
+  ${notice(submit?'Complete supported forms will be submitted immediately using your saved profile and a tailored PDF. Incomplete jobs will pause. Other selected jobs will continue.':'Filling shares your information and may upload your résumé to the selected portal. Review the form and submit it yourself.','warn')}
   <p class="sub">Confirm that these are the right openings and the sites allow this use. Leave this dashboard open while it runs.</p>
   <div class="actions">${button('d-inspect','Check fields first','Search','small')}${button('close','Cancel','','quiet')}${button('start',submit?'Apply to '+batch.length+(batch.length===1?' job':' jobs'):'Fill form',submit?'Zap':'Pencil','primary')}</div>`);
 }
+function showRunResults(attempted){
+  const records=batch.map(j=>byId(j.id));
+  const review=records.some(j=>!j||!attempted.has(j.id)||['Needs input','Check receipt'].includes(j.status));
+  const rows=records.map((j,i)=>{
+    const {title,company}=j||batch[i],ran=j&&attempted.has(j.id);
+    const note=!j?'The job was removed.':!ran?'Skipped this run. Open the job to check its current status.':j.note||'Open the job to review the next step.';
+    const actions=j?button('detail','Review job','','small',j.id)+(ran&&secureURL(j.url)&&['Needs input','Ready','Check receipt'].includes(j.status)?button('resultPortal','Open portal','ExternalLink','primary small',j.id):''):'';
+    return `<div class="card padded stack"><div class="between"><div class="grow"><b>${E(title)}</b><p class="sub">${E(company)}</p></div>${badge(j?.status||'Removed')}</div><p class="break">${E(note)}</p><div class="actions">${actions}</div></div>`;
+  });
+  dialog(stop?'Run stopped':review?'Review needed':auto?'Run complete':'Review the form',`<div class="scroll stack">${rows.join('')}</div>${button('close','Done','Check','primary')}`);
+}
 async function runBatch(){
   if(busy)return;
+  const attempted=new Set();
   busy=true;stop=false;
   dialog('Working on your applications',`<div id="runlog" aria-live="polite"></div><div class="bar"><div id="percent" style="width:1%"></div></div>${button('stop','Stop run','Square','danger')}<small>Stopping prevents further actions. A submission already in progress can still complete.</small>`);
   try{
@@ -646,6 +667,7 @@ async function runBatch(){
         if(!j||!canRun(j)||j.updated!==item.updated||prior(j,cleanHistory(await get('history'))))continue;
         const progress=msg=>{$('#runlog').innerHTML=`<b>${E(j.company)} · ${E(j.title)}</b><p class="sub">${i+1} of ${batch.length} · ${E(msg)}</p>`};
         await checkActive();
+        attempted.add(j.id);
         if(auto){
           const check=await verifyPosting(j);
           if(check){await update(j,{status:'Needs input',note:check});continue}
@@ -656,7 +678,7 @@ async function runBatch(){
     });
     jobs=await get('jobs')||[];if(current)current=byId(current.id);
     highlight.clear();render();busy=false;
-    dialog(stop?'Run stopped':'Run complete',`<div class="scroll stack">${batch.map(j=>`<div class="between"><div class="grow"><b>${E(j.title)}</b><p class="sub">${E(j.company)}</p></div>${badge(byId(j.id)?.status||'Removed')}</div>`).join('')}</div><p class="sub">Review Needs input and Check receipt jobs individually. The portal tabs remain open.</p>${button('close','Done','Check','primary') }`);
+    showRunResults(attempted);
   }catch(e){modal.close();toast(e.message)}finally{busy=false}
 }
 let simStage=0;
@@ -844,8 +866,8 @@ async function onAction(action,id){
     case 'dismiss':source=0;linkJob='';render();break;
     case 'linkform':{
       linkJob=current.id;
-      if(source)return jobDialog(await capture(source),source);
-      dialog('Connect an application form',`<p>Open the employer’s application form, then click Applylane in the browser toolbar. Choose <b>Use this tab</b> and link the form to <b>${E(current.title)}</b>.</p>${button('portal','Open employer site','ExternalLink','primary') }`);break;
+      if(source)return chooseForm();
+      dialog('Connect an application form',`<p>Open the employer’s application form, then click Applylane in the browser toolbar. Choose <b>Connect employer form</b> and select <b>${E(current.title)}</b>.</p>${button('portal','Open employer site','ExternalLink','primary') }`);break;
     }
     case 'connect':{
       const j=byId($('#existing').value),url=(await chrome.tabs.get(source)).url;
@@ -859,6 +881,10 @@ async function onAction(action,id){
       const j=byId(id);if(!j||locked(j))throw Error('Application locked.');
       checkForm(j,pending.url,jobs,historyList);await update(j,bindChanges(j,pending.url,j.description));
       await bindTab(j,source);source=0;pending=null;linkJob='';go('home',byId(id));break;
+    }
+    case 'resultPortal':{
+      const j=byId(id);if(!j)return toast('Open this job again.');
+      go('home',j);await viewPortal(j);break;
     }
     case 'portal':await viewPortal(current);if(modal.open)modal.close();break;
     case 'run':askRun([current],true);break;

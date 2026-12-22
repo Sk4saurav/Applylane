@@ -2,9 +2,17 @@
 
 A Chrome extension for finding jobs, tailoring a résumé and keeping track of applications. You choose the openings. Applylane can fill compatible employer forms, pause for unanswered questions and submit a selected application after you confirm the run.
 
-**Desktop Chrome 125+** · **No build step** · **No paid API key** · **Version 2.0.0**
+**Desktop Chrome 125+** · **No build step** · **No paid API key** · **Version 2.0.1**
 
 [Feature guide](Applylane/FEATURES.md) · [Job domains](Applylane_Job_Domains.csv) · [Detailed usage](Applylane/README.md) · [Optional Google tools](Google/SETUP.txt)
+
+## Update to 2.0.1
+
+This update fixes field detection on SmartRecruiters Easy Apply forms such as Eurofins. When an application pauses, **Review needed** shows the reason and provides a link back to the employer tab. See [how to fill a SmartRecruiters form](Applylane/README.md#smartrecruiters-easy-apply).
+
+1. In **Career tools → Data & language**, select **Encrypt and export**. Save the backup and passphrase privately, then close the Applylane dashboard.
+2. [Download the current ZIP](https://github.com/Sk4saurav/Applylane/archive/refs/heads/main.zip) and extract it. Copy the contents of the inner `Applylane` folder into your existing extension folder, replacing matching files. If you cloned the repository, pull the latest changes instead.
+3. Keep the extension installed. At `chrome://extensions`, click **Reload** on Applylane and verify its version. Click the toolbar icon on the actual application form to reconnect it.
 
 ## Install from GitHub
 
@@ -48,7 +56,8 @@ The [website directory](Applylane/FEATURES.md#website-directory) covers 60 desti
 | Source | How to use it |
 | --- | --- |
 | Greenhouse, Lever and Ashby | Add supported employer boards under **Job sources**. Compatible hosted applications can open directly. |
-| SmartRecruiters and Recruitee | Search supported employer feeds. Load the description and connect the final employer form as needed. |
+| [SmartRecruiters Easy Apply](Applylane/README.md#smartrecruiters-easy-apply) | Choose **I’m interested** on the posting. On the form, click the Applylane icon and choose **Connect employer form → Connect & fill → Fill form**. Check the résumé upload, select your city and finish the remaining steps yourself. |
+| Recruitee | Search supported employer feeds. Load the description and connect the final employer form as needed. |
 | LinkedIn, Indeed and Naukri | Use external searches and apply manually on those platforms. A separate employer form may support filling. |
 | Workday | Sign in, connect each relevant step and use assisted filling. Review and submit manually. |
 | Other portals | Open **Career tools → 60 websites**. Save links, paste descriptions or import an authorised XML or RSS file. |

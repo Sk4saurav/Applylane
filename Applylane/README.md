@@ -1,8 +1,24 @@
-# Applylane 2.0
+# Applylane 2.0.1
 
 Open **Career tools** to access the new features. See [the full list](FEATURES.md).
 
 A buildless Chrome Manifest V3 extension. Select this folder with **Load unpacked** on the desktop Chrome extensions page. Click the toolbar icon to open the dashboard. Use Import profile to enter a JSON, PDF, DOCX, image or TXT résumé, or type the content manually. Review all parsed fields. If no profile file accompanied your copy, use your own résumé or the manual editor.
+
+## SmartRecruiters Easy Apply
+
+1. Open a saved role and click **Open listing to fill** or **Open portal**. On the posting, choose **I’m interested**. Wait for **Personal information** to appear.
+2. Click the Applylane icon in Chrome’s toolbar while viewing the actual form. Choose **Connect employer form** and select the matching saved application. Verify the employer, job title, URL and full job description. Paste the posting text if missing.
+3. Tick the confirmation and select **Connect & fill**. Choose **Fill form** in the confirmation window. Filling may share data with the employer or upload a file immediately. **Check fields first** only previews the fields.
+4. Use **Open portal** in the results. Review first and last names, email and email confirmation, phone, LinkedIn and website. Applylane skips existing entries and may leave fields blank. The phone field supports an Indian number with India selected. Choose your city from the portal suggestions.
+5. Verify the PDF finished uploading under **Resume**. If needed, use **Download PDF** in the saved job and attach that file yourself. Review experience, education and the message to the hiring team. Click **Next**, finish the remaining questions and submit on the portal when ready.
+6. Mark the record **Applied** after checking the employer’s confirmation. A **Needs input** result can mean the first step is filled and waiting for review. A **Check receipt** result means you should verify the outcome before trying again.
+
+### If nothing appears
+
+- **Connect & fill** requires a saved profile with an email. Check that you are in the intended workspace.
+- Click the toolbar icon again after switching to a new tab or page. If the page shows a job description only, first open the employer application.
+- A different prefilled name or email blocks this autofill. Verify your identity and sign-in on the portal before retrying.
+- The extension can select a PDF only in a recognizable, empty **Resume** picker. To use SmartRecruiters’ own résumé import instead, choose your file at the top under **Easy Apply** and check all imported details. Use the portal manually for custom controls, verification or unsupported pages.
 
 ## All job domains
 
@@ -27,7 +43,7 @@ Sources determine which openings are available. For any missing occupation, choo
 - Default company boards use Greenhouse, Lever, SmartRecruiters and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api). Under Job sources you can add employer boards, disable the preset Ashby list, toggle the independent GitHub internship directory or try [Himalayas](https://himalayas.app). The optional Himalayas feed is off by default. It requests one recent page per fixed query, caches for ten minutes and may fail under browser network restrictions. Open a listing on Himalayas and follow its application link.
 - The industry preset requests up to 100 India listings per page for each SmartRecruiters employer, with 1–10 pages per employer, from AECOM, Bosch, Accor, Dr Reddy’s, WNS, SGS and Eurofins. To add a board, paste a public employer URL like https://jobs.smartrecruiters.com/BoschGroup into **Job sources**. These boards are India-only even when you clear Locations. Click **Load description** to compare full text before saving. A new search starts again with the listing summaries. Always open the posting to confirm availability.
 - Use **External listings** to see directory leads, Ashby and employer destinations beyond standard Greenhouse and Lever links. Use **Import links** for up to 50 HTTPS job links, one per line. The optional format is `Title | Employer | City | URL`. Check each posting. Only import public job links, never private invitation or login URLs.
-- In Chrome, **Save & open to fill** opens the listing. Follow Apply to the final form. Click the extension icon on that page and choose **Connect employer form**. Select the matching job and verify the employer, address and description. **Connect & fill** can transfer your details and PDF immediately and stops before submitting. If the browser loses the tab association, choose the matching saved role manually. The extension remembers the originating tab for up to two hours in session storage. A connected application keeps the original and employer URLs for duplicate checks. You must grant temporary access again after a tab or site change. Never auto-fill an untrusted site.
+- In Chrome, **Save & open to fill** opens the listing. Follow Apply to the final form. Click the extension icon on that page and choose **Connect employer form**. Select the matching job and verify the employer, address and description. After **Connect & fill**, choose **Fill form** to share details and allow a PDF upload. Review and submit on the portal. If the browser loses the tab association, choose the matching saved role manually. The extension remembers the originating tab for up to two hours in session storage. A connected application keeps the original and employer URLs for duplicate checks. You must grant temporary access again after a tab or site change. Never auto-fill an untrusted site.
 
 ## Preparation and reminders
 
@@ -42,7 +58,7 @@ The planner uses device local time. Transitioning to Applied adds a seven-day fo
 - core.js matches explicit keywords and selected aliases, reorders skill names and ranks whole role and project blocks and their own bullet points. A missing keyword is a review prompt. The program never inserts a missing skill from the job description. Check that trimming has kept all material details. The app works best with English résumés.
 - pdf.js embeds local DM Sans and uses a Unicode map for selectable text. The same layout is used in preview and export. Unsupported characters block export. Text imports use the first 12 pages and need manual verification. English OCR runs locally on images or the first six scanned PDF pages if no selectable text is found. Inspect any mixed scan manually.
 - runner.js opens selected applications sequentially, saves a pending receipt state before the submit attempt, and never automatically retries it. A positive confirmation is a text heuristic, not proof of delivery. Check the portal before resubmission.
-- portal.js uses native input, select and file events in the top-level document. Auto-submit requires a compatible form, recognized button, matching identity and identical file contents. No login, embedded frame, CAPTCHA, disclosure or consent automation is provided. The Workday path is fill-only. LinkedIn, Naukri and Indeed use manual submission. Review every suggested answer and its destinations.
+- portal.js uses native input, select and file events in the top-level document. Auto-submit requires a compatible form, recognized button, matching identity and identical file contents. No login, embedded frame, CAPTCHA, disclosure or consent automation is provided. Workday and SmartRecruiters Easy Apply are fill-only. The SmartRecruiters adapter accesses the native inputs inside supported open web components and leaves the Next button to the applicant. LinkedIn, Naukri and Indeed use manual submission. Review every suggested answer and its destinations.
 - Storage is local to one browser profile. The separately hosted web companion uses localStorage. The extension uses chrome.storage.local and session. The JSON workspace export includes profile, prior records if enabled and a snapshot of job details and statuses. It excludes answers, source tabs and notes. CSV is a human-readable tracker export. Neither file is encrypted.
 - A web page cannot access employer forms in other tabs. Live form actions require the unpacked desktop extension. No browser extension can guarantee compatibility with every portal. Only select employers you trust and sites that allow the activity.
 

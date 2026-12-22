@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Applylane \u2022 Job applications",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "minimum_chrome_version": "125",
   "description": "Match jobs, follow external listings, fill employer forms, tailor PDFs, plan follow-ups and practise for interviews.",
   "permissions": [

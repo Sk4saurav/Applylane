@@ -56,6 +56,43 @@ try{
   doc=await fixture('<label>School<input required></label><label>School<input required></label><label>Previous employer<input required></label>');
   const repeat=await handleForm({...task,profile:{...task.profile,school:'Example'}},doc);
   assert(!repeat.ready&&!doc.querySelectorAll('input')[4].value,'Ambiguous education and work history stay manual');
+  // Synthetic SmartRecruiters Easy Apply with separate avatar, import and résumé inputs.
+  const smartTask={...task,url:'https://jobs.smartrecruiters.com/oneclick-ui/company/Example/publication/sample-id',
+    profile:{...task.profile,linkedin:'https://www.linkedin.com/in/example',website:'https://example.com',phone:'+91 98765 43210'}};
+  const listing=await handleForm({...smartTask,url:'https://jobs.smartrecruiters.com/Example/1234'},doc);
+  assert(listing.filled===0&&listing.issues[0].includes('interested'),'Listing gives a clear route to Easy Apply');
+  doc=await fixture();
+  doc.body.innerHTML='<oc-oneclick-form><oc-apply-with-resume><spl-dropzone></spl-dropzone></oc-apply-with-resume><oc-personal-information><oc-avatar><input type="file" aria-label="Upload profile image"></oc-avatar><oc-input><spl-input id="first-name-input"></spl-input></oc-input><oc-input><spl-input id="last-name-input"></spl-input></oc-input><oc-input><spl-input id="email-input"></spl-input></oc-input><oc-input><spl-input id="confirm-email-input"></spl-input></oc-input><spl-autocomplete></spl-autocomplete><spl-phone-field></spl-phone-field></oc-personal-information><oc-web><spl-input id="linkedin-input"></spl-input><spl-input id="website-input"></spl-input></oc-web><oc-resume-upload><spl-dropzone></spl-dropzone></oc-resume-upload><button type="button">Next</button></oc-oneclick-form>';
+  const attach=(host,html)=>{const root=host.attachShadow({mode:'open'});root.innerHTML=html;return root};
+  const [importer,uploader]=[...doc.querySelectorAll('spl-dropzone')].map(h=>attach(h,'<input type="file" accept=".pdf,.docx">').querySelector('input'));
+  const telRoot=attach(doc.querySelector('spl-phone-field'),'<spl-select value="IN"></spl-select><spl-input></spl-input>');
+  const tel=attach(telRoot.querySelector('spl-input'),'<input type="tel">').querySelector('input');
+  const city=attach(doc.querySelector('spl-autocomplete'),'<input role="combobox">').querySelector('input');
+  const native=id=>doc.getElementById(id+'-input').shadowRoot.querySelector('input');
+  const readyToCheck=handleForm({...smartTask,phase:'inspect'},doc);
+  for(const h of doc.querySelectorAll('spl-input'))attach(h,`<spl-internal-form-field><input type="${h.id.includes('email')?'email':'text'}"></spl-internal-form-field>`);
+  const smartCheck=await readyToCheck;
+  assert(smartCheck.preview?.some(t=>t.label==='Confirm your email'&&t.value===smartTask.profile.email)&&!native('first-name').value&&!uploader.files.length,'Delayed custom controls preview correctly with no data entered');
+  native('email').value='other@example.org';
+  const mismatch=await handleForm(smartTask,doc);
+  assert(!mismatch.filled&&!uploader.files.length&&!native('first-name').value,'SmartRecruiters profile mismatch blocks filling and upload');
+  native('email').value='';
+  let written=0,uploaded=0,clicked=0;
+  doc.addEventListener('input',()=>written++);
+  uploader.addEventListener('change',()=>uploaded++);
+  doc.querySelector('button').addEventListener('click',()=>clicked++);
+  const filled=await handleForm(smartTask,doc);
+  assert(filled.filled===7&&written===8&&native('first-name').value===smartTask.profile.first&&native('last-name').value===smartTask.profile.last&&native('confirm-email').value===native('email').value&&native('linkedin').value===smartTask.profile.linkedin&&native('website').value===smartTask.profile.website,'Seven contact fields filled with composed input events');
+  assert(tel.value==='9876543210'&&!city.value,'India prefix stays separate and city remains manual');
+  assert(filled.pdfSelected&&uploaded===1&&uploader.files[0].name===smartTask.filename&&!importer.files.length&&!doc.querySelector('oc-avatar input').files.length,'Only the dedicated résumé picker receives the PDF');
+  const retry=await handleForm(smartTask,doc);
+  assert(!retry.filled&&uploaded===1,'Retry keeps existing entries and résumé');
+  const blocked=await handleForm({...smartTask,phase:'submit',authorized:true},doc);
+  assert(!filled.ready&&!clicked&&!blocked.clicked&&filled.issues.some(s=>s.includes('Next')),'SmartRecruiters stays on the current step and never submits');
+  tel.value='';telRoot.querySelector('spl-select').setAttribute('value','US');
+  await handleForm(smartTask,doc);
+  assert(!tel.value,'Different country code stays manual');
+
   const {readDocument,docx,resumeFor,auditPdf}=await import('../documents.js');
   const word=new File([docx(resumeFor(sampleProfile,sampleJob))],'profile.docx');
   assert((await readDocument(word)).includes('Alex Rao'),'DOCX round trip');

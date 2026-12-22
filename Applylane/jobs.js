@@ -137,6 +137,8 @@ export function inspectPage(){
   const org=data?.hiringOrganization?.name||val('.company-name,[data-testid="company-name"]')||'';
   const title=data?.title||val('[data-automation-id="jobPostingHeader"],.posting-headline h2,.job__title h1,h1')||document.title;
   let text=data?.description||val('[data-automation-id="jobPostingDescription"],.job__description,#content,.posting-page .section-wrapper.page-full-width,.posting-page .content, [data-testid="job-description"],.job-description,article,main');
+  // Application field labels are not a job description.
+  if(location.hostname==='jobs.smartrecruiters.com'&&location.pathname.startsWith('/oneclick-ui/'))text='';
   return {url:location.href,title:String(title).slice(0,160),company:String(org).slice(0,128),location:String(data?.jobLocation?.address?.addressLocality||val('.posting-categories .location,.job__location')||'').slice(0,140),description:String(text||'').slice(0,30000)};
 }
 export async function capture(tabId){

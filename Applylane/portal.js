@@ -8,7 +8,7 @@ export async function handleForm(task,fixture=null){
   const visible=e=>!!e?.getClientRects().length&&!e.closest('[hidden],[inert],[aria-hidden="true"]')&&win.getComputedStyle(e).visibility!=='hidden'&&win.getComputedStyle(e).display!=='none';
   const text=e=>compact(e?.innerText||e?.textContent);
   const all=(sel,root=doc)=>Array.from(root.querySelectorAll(sel));
-  const fail=(reason,more={})=>({ready:false,issues:[reason],questions:[],...more});
+  const fail=(reason,more={})=>({filled:0,attached:false,ready:false,issues:[reason],questions:[],...more});
   function samePage(){
     if(fixture)return doc.URL==='about:srcdoc'&&task.demo===true;
     const here=new URL(doc.URL),expected=new URL(task.url);
@@ -18,6 +18,120 @@ export async function handleForm(task,fixture=null){
   }
   if(!samePage())return fail('The page address changed. Check the employer and application link.');
   if(all('input[type="password"],input[autocomplete="one-time-code"]').some(visible))return fail('Sign in or finish verification in the portal first.');
+  // SmartRecruiters Easy Apply renders the native controls inside open web components.
+  // Keep this adapter scoped to this host and this exact step. Never follow Next.
+  const target=new URL(task.url||'about:blank');
+  if(target.hostname==='jobs.smartrecruiters.com'){
+    const start='Choose “I’m interested” on the posting. When you see First name and Email, click the Applylane toolbar icon on that tab and choose Connect employer form.';
+    if(!/^\/oneclick-ui\/company\/[^/]+\/publication\/[^/]+\/?$/i.test(target.pathname))return fail(start);
+    if(task.phase==='submit')return fail('SmartRecruiters has multiple steps. Review and submit in the employer tab.');
+    const unique=(el,selector)=>{
+      const list=el?.querySelectorAll(selector);
+      return list?.length===1?list[0]:null;
+    };
+    const usable=e=>{
+      if(!visible(e)||e.disabled||e.readOnly)return false;
+      for(let n=e;n;n=n.getRootNode().host){
+        if(n.closest('[hidden],[inert],[disabled],[aria-hidden="true"],[aria-disabled="true"]'))return false;
+      }
+      return true;
+    };
+    const hasLogin=()=>all('input[type="password"],input[autocomplete="one-time-code"],spl-input[type="password"],spl-input[autocomplete="one-time-code"]').some(visible);
+    const identityFields=[
+      ['first-name-input','first','First name'],['last-name-input','last','Last name'],
+      ['email-input','email','Email'],['confirm-email-input','email','Confirm your email']
+    ];
+    const webFields=[['linkedin-input','linkedin','LinkedIn'],['website-input','website','Website']];
+    const findInput=host=>unique(host?.shadowRoot,'input');
+    const locate=(root,id)=>findInput(unique(root,'spl-input#'+id));
+    let form,info;
+    // A loaded document can be an empty shell until the posting is retrieved.
+    const until=Date.now()+(fixture?350:6000);
+    do{
+      if(!samePage())return fail('The page changed. Reconnect the tab showing the application fields.');
+      if(hasLogin())return fail('Sign in or finish verification on the portal first.');
+      form=unique(doc,'oc-oneclick-form');
+      info=unique(form,'oc-personal-information');
+      if(info&&visible(locate(info,'first-name-input'))&&visible(locate(info,'email-input')))break;
+      if(Date.now()>=until)return fail('Personal information fields were unavailable. Wait for Easy Apply, or finish the current step in the employer tab. '+start);
+      await wait(fixture?15:250);
+    }while(true);
+    const profile=task.profile||{},result={filled:0,attached:false,issues:[],questions:[],ready:false};
+    const issues=new Set();
+    const boundHere=()=>samePage()&&form.isConnected&&info.isConnected&&unique(doc,'oc-oneclick-form')===form&&!hasLogin();
+    const items=[];
+    for(const [id,key,label] of [...identityFields,...webFields]){
+      const root=key==='website'||key==='linkedin'?unique(form,'oc-web'):info;
+      const e=locate(root,id);
+      if(!e||!visible(e)||!['text','email','url'].includes(e.type)){
+        if(key==='email'||key==='first'||key==='last')issues.add('Check '+label+' on the portal.');
+        continue;
+      }
+      const value=compact(profile[key]);
+      if(['email','first','last'].includes(key)&&compact(e.value)&&compact(e.value).toLowerCase()!==value.toLowerCase())
+        return fail('The existing '+label+' differs from your profile. Review it in the employer tab. No fields were changed.');
+      if(!value&&['first','last','email'].includes(key))issues.add('Enter '+label+' in the portal.');
+      items.push({e,value,label});
+    }
+    if(!items.some(t=>t.label==='Email')||!items.some(t=>t.label==='First name'))return fail('Check the name and email controls on the employer page.');
+    const phone=unique(info,'spl-phone-field')?.shadowRoot;
+    const tel=findInput(unique(phone,'spl-input'));
+    const country=unique(phone,'spl-select')?.getAttribute('value');
+    if(tel&&tel.type==='tel'&&visible(tel)){
+      const digits=String(profile.phone||'').replace(/\D/g,'');
+      // Do not duplicate a calling code or change an employer's selected country.
+      const local=country==='IN'&&/^91\d{10}$/.test(digits)?digits.slice(2):
+        country==='IN'&&/^\d{10}$/.test(digits)&&!/^\s*\+/.test(profile.phone)&&/^(india|in)$/i.test(compact(profile.country))?digits:'';
+      items.push({e:tel,value:local,label:'Phone number'});
+    }
+    // Only the Resume section may receive the PDF. Avoid the avatar picker and the
+    // Easy Apply import box, which could overwrite the applicant's reviewed values.
+    const resumeArea=unique(form,'oc-resume-upload');
+    const picker=findInput(unique(resumeArea,'spl-dropzone'));
+    const available=()=>picker?.type==='file'&&usable(picker)&&!picker.files?.length&&
+      !resumeArea.querySelector('a[href], [role="progressbar"], [aria-busy="true"], [class*="uploaded"], spl-file, oc-file')&&
+      !/\.(pdf|docx?)\b|remove file|delete file/i.test(text(resumeArea))&&
+      (!picker.accept||/pdf|\*\/\*/i.test(picker.accept));
+    if(task.phase==='inspect'){
+      result.preview=items.map(({e,label,value})=>({label,value:compact(e.value)?'Already entered · check on portal':usable(e)&&value?value:'Review on portal'}));
+      result.preview.push({label:'City',value:'Choose from the portal suggestions'},{label:'Resume',value:available()?task.filename:'Check the file in the portal'});
+      result.issues.push('SmartRecruiters requires a review and manual Next. No changes made.');
+      return result;
+    }
+    if(task.phase!=='fill')return fail('Choose Fill only to continue.');
+    const changed=[];
+    for(const item of items){
+      const {e,value,label}=item;
+      if(!boundHere()||!e.isConnected){issues.add('The form changed. Review your entries.');break}
+      if(!value||compact(e.value)||!usable(e))continue;
+      if(e.maxLength>=0&&value.length>e.maxLength){issues.add('Check '+label+'.');continue}
+      try{setField(e,value,true);changed.push(item)}catch{issues.add('Check '+label+'.')}
+    }
+    await wait(fixture?8:350);
+    for(const {e,value,label} of changed){
+      const clean=s=>e.type==='tel'?s.replace(/\D/g,''):compact(s);
+      if(e.isConnected&&clean(e.value)===clean(value)&&e.getAttribute('aria-invalid')!=='true'&&e.validity.valid)result.filled++;
+      else issues.add('Check '+label+'.');
+    }
+    if(boundHere()&&picker?.isConnected&&available()&&task.pdf&&task.filename&&task.size&&
+       !issues.size&&items.some(({e,label})=>label==='Email'&&compact(e.value)&&compact(e.value).toLowerCase()===compact(profile.email).toLowerCase())){
+      try{
+        const bytes=Uint8Array.from(atob(task.pdf),c=>c.charCodeAt(0));
+        if(bytes.length!==task.size||bytes.length>10000000)throw Error('File size');
+        const transfer=new win.DataTransfer();
+        transfer.items.add(new win.File([bytes],task.filename,{type:'application/pdf'}));
+        picker.files=transfer.files;
+        picker.dispatchEvent(new win.Event('input',{bubbles:true,composed:true}));
+        picker.dispatchEvent(new win.Event('change',{bubbles:true,composed:true}));
+        result.pdfSelected=true;
+      }catch{issues.add('Upload the PDF in Resume.')}
+    }
+    issues.add(result.pdfSelected?'PDF selected. Check that the upload finishes under Resume.':'Check Resume and attach your PDF if missing.');
+    issues.add('Choose your city, check the phone number and review experience and education. Click Next in the employer tab. Nothing was submitted.');
+    result.issues=[...issues];
+    return result;
+  }
+
   const labelText=node=>{
     if(!node)return '';
     const copy=node.cloneNode(true);
@@ -99,14 +213,14 @@ export async function handleForm(task,fixture=null){
     }
     return result;
   }
-  function setField(e,value){
+  function setField(e,value,composed=false){
     const proto=e.tagName==='SELECT'?win.HTMLSelectElement.prototype:e.tagName==='TEXTAREA'?win.HTMLTextAreaElement.prototype:win.HTMLInputElement.prototype;
     const setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;
     if(!setter)return;
     setter.call(e,value);
-    e.dispatchEvent(new win.Event('input',{bubbles:true}));
-    e.dispatchEvent(new win.Event('change',{bubbles:true}));
-    e.dispatchEvent(new win.FocusEvent('blur',{bubbles:true}));
+    e.dispatchEvent(new win.Event('input',{bubbles:true,composed}));
+    e.dispatchEvent(new win.Event('change',{bubbles:true,composed}));
+    e.dispatchEvent(new win.FocusEvent('blur',{bubbles:true,composed}));
   }
   if(task.phase==='fill'){
     const input=fields.find(files);
